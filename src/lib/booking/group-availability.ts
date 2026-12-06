@@ -32,7 +32,11 @@ export const MAX_NIGHTS = 30;
 export const MAX_DAYS_AHEAD = 540;
 export const MAX_AGE_MS = 6 * 60 * 60 * 1000;
 export const MAX_OPTIONS = 3;
-export const MAX_UNITS_PER_OPTION = 3;
+/* Hasta todas las unidades conocidas: con 2/2/2/3/2 de capacidad, grupos de
+   9+ huéspedes solo caben repartidos en 4 o 5 alojamientos (Tarea 119: antes
+   un tope fijo de 3 dejaba sin combinación a 9 y 11 huéspedes aunque las
+   cinco unidades estuvieran libres). */
+export const MAX_UNITS_PER_OPTION = UNITS.length;
 
 export type Query = {
   checkin: string;

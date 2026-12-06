@@ -167,6 +167,80 @@ describe("resumen agregado", () => {
   });
 });
 
+/* Tarea 119: combinaciones de 4 y 5 unidades para grupos grandes (antes
+   bloqueadas por un tope fijo de 3 unidades por combinación). */
+describe("resumen agregado — grupos grandes (Tarea 119)", () => {
+  it("7 huéspedes: combinación de tres unidades", async () => {
+    const { body } = await call(`${Q}&adultos=7`);
+    assert.ok(body.combinaciones.length > 0);
+    assert.ok(body.combinaciones.every((o: any) => o.unidades.length === 3 && o.capacidadTotal >= 7));
+  });
+  it("8 huéspedes: combinación de cuatro unidades cuando corresponda", async () => {
+    const { body } = await call(`${Q}&adultos=8`);
+    assert.ok(body.combinaciones.length > 0);
+    const first = body.combinaciones[0];
+    assert.equal(first.unidades.length, 4, "la de menor número de unidades gana, con sobrante 0");
+    assert.equal(first.capacidadTotal, 8);
+    assert.ok(!first.unidades.includes("roos-familiar"), "las cuatro unidades de 2 ya suman 8 exacto");
+  });
+  it("9 huéspedes: Familiar más tres unidades de dos", async () => {
+    const { body } = await call(`${Q}&adultos=9`);
+    assert.ok(body.combinaciones.length > 0);
+    for (const o of body.combinaciones) {
+      assert.equal(o.unidades.length, 4);
+      assert.ok(o.unidades.includes("roos-familiar"), "9 solo cabe usando Familiar (capacidad 3) + tres de 2");
+      assert.equal(o.capacidadTotal, 9);
+    }
+  });
+  it("10 huéspedes: cinco unidades", async () => {
+    const { body } = await call(`${Q}&adultos=10`);
+    assert.ok(body.combinaciones.length > 0);
+    for (const o of body.combinaciones) {
+      assert.equal(o.unidades.length, 5, "ninguna combinación de 4 unidades alcanza 10");
+      assert.equal(o.capacidadTotal, 11);
+    }
+  });
+  it("11 huéspedes: cinco unidades, capacidad exacta", async () => {
+    const { body } = await call(`${Q}&adultos=11`);
+    assert.equal(body.combinaciones.length, 1);
+    assert.equal(body.combinaciones[0].unidades.length, 5);
+    assert.equal(body.combinaciones[0].capacidadTotal, 11);
+    assert.equal(body.combinaciones[0].capacidadSobrante, 0);
+  });
+  it("12 huéspedes: excede la capacidad total de las cinco unidades", async () => {
+    const { body } = await call(`${Q}&adultos=12`);
+    assert.deepEqual(body.combinaciones, []);
+    assert.equal(body.sinCombinacionMotivo, "excede_capacidad_total_de_las_cinco_unidades");
+  });
+  it("unidad bloqueada parcialmente: ninguna combinación (de cualquier tamaño) la incluye", async () => {
+    const { body } = await call(`${Q}&adultos=10`, { "roos-familiar": [["2026-12-11", "2026-12-12"]] });
+    const u = body.unidades.find((x: any) => x.id === "roos-familiar");
+    assert.equal(u.estado, "bloqueada");
+    for (const o of body.combinaciones) assert.ok(!o.unidades.includes("roos-familiar"));
+    // Sin Familiar (capacidad 3) las otras cuatro suman 8 < 10: no hay combinación.
+    assert.deepEqual(body.combinaciones, []);
+    assert.equal(body.sinCombinacionMotivo, "las_unidades_sin_bloqueos_no_alcanzan_para_el_grupo");
+  });
+  it("fuente no verificable: nunca se presenta como disponible, ni en combinaciones de 4 o 5", async () => {
+    const { body } = await call(`${Q}&adultos=10`, { "roos-vista": "error" });
+    assert.ok(body.noVerificables.includes("roos-vista"));
+    for (const o of body.combinaciones) assert.ok(!o.unidades.includes("roos-vista"));
+    // Sin roos-vista (capacidad 2) las otras cuatro suman 9 < 10: no hay combinación verificada.
+    assert.deepEqual(body.combinaciones, []);
+  });
+  it("sin combinaciones duplicadas por distinto orden de las mismas unidades", async () => {
+    for (const adultos of [5, 7, 8, 9, 10, 11]) {
+      const { body } = await call(`${Q}&adultos=${adultos}`);
+      const seen = new Set<string>();
+      for (const o of body.combinaciones) {
+        const key = [...o.unidades].sort().join(",");
+        assert.ok(!seen.has(key), `combinación duplicada para adultos=${adultos}: ${key}`);
+        seen.add(key);
+      }
+    }
+  });
+});
+
 /* Invariantes exhaustivos: 3^5 asignaciones de estado x 1..13 huéspedes. */
 import { buildSummary, UNITS } from "@/lib/booking/group-availability";
 
@@ -189,7 +263,7 @@ describe("invariantes de combinaciones (exhaustivo)", () => {
           cases++;
           for (const slug of o.unidades) assert.equal(st[UNITS.findIndex((u) => u.slug === slug)], "free", `unidad no libre en combinación (${st}, g=${g})`);
           const cap = o.unidades.reduce((a, slug) => a + UNITS.find((u) => u.slug === slug)!.capacidad, 0);
-          assert.ok(cap >= g && o.unidades.length <= g && o.unidades.length <= 3);
+          assert.ok(cap >= g && o.unidades.length <= g && o.unidades.length <= UNITS.length);
           let sum = 0;
           for (const slug of o.unidades) {
             const v = o.distribucionSugerida[slug];
