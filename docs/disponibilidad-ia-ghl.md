@@ -12,7 +12,7 @@ Cabecera `x-api-key: <valor>` (también `Authorization: Bearer <valor>`), compar
 - `sin_bloqueos` solo si el calendario de Airbnb **y** la base se leyeron bien ahora y la lectura del calendario tiene ≤ 6 h.
 - Hay bloqueo en alguna noche de [checkin, checkout) → `bloqueada`. (El día de salida no cuenta.)
 - Error de red, timeout (12 s por suite), HTTP no 200, contenido que no es calendario, error de base, enlace no configurado o lectura vieja → `no_verificable`.
-- Una unidad `no_verificable` o `bloqueada` jamás entra en una combinación. Combinación válida: capacidad total ≥ huéspedes, ≥ 1 huésped por unidad, ≤ 3 unidades.
+- Una unidad `no_verificable` o `bloqueada` jamás entra en una combinación. Combinación válida: capacidad total ≥ huéspedes, ≥ 1 huésped por unidad, hasta las 5 unidades conocidas (se prioriza el menor número de unidades, sin descartar alternativas válidas).
 - La respuesta no incluye `uid`, `summary`, enlaces iCal ni fechas bloqueadas; solo el número de noches bloqueadas.
 - `requiereConfirmacionFinal` siempre es `true`: la disponibilidad final la confirma Roos.
 
